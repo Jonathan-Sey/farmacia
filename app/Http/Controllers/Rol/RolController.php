@@ -104,7 +104,7 @@ class RolController extends Controller
     public function update(Request $request, Rol $rol)
     {
         $validated = $request->validate([
-            'nombre' => 'required|string|max:25|unique:rol,nombre,'.$rol->id,
+            'nombre' => 'required|string|max:20|unique:rol,nombre,'.$rol->id,
             'descripcion' => 'required|string|max:100',
             'pestanas' => 'required|array|min:1',
             'pestanas.*' => 'required|integer|distinct|exists:pestanas,id',
