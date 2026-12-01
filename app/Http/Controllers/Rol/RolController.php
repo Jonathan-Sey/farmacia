@@ -104,42 +104,47 @@ class RolController extends Controller
     public function update(Request $request, Rol $rol)
     {
         $validated = $request->validate([
-            'nombre' => 'required|string|max:255|unique:rol,nombre,'.$rol->id,
-            'descripcion' => 'required|string|max:255',
-            'pestanas' => 'required|array',
-            'pestanas.*' => 'exists:pestanas,id',
-            'pagina_inicio' => 'required|exists:pestanas,id',
+            'nombre' => 'required|string|max:20|unique:rol,nombre,'.$rol->id,
+            'descripcion' => 'required|string|max:100',
+            'pestanas' => 'required|array|min:1',
+            'pestanas.*' => 'required|integer|distinct|exists:pestanas,id',
+            'pagina_inicio' => 'required|integer|exists:pestanas,id',
             'idUsuario' => 'required|exists:users,id',
         ]);
-        $usuario = User::findOrFail($validated['idUsuario']);
 
-        // Actualizar datos básicos del rol
-        $rol->update([
-            'nombre' => $request->nombre,
-            'descripcion' => $request->descripcion
-        ]);
-
-        // Preparar datos para sincronización
-        $pestanasData = [];
-        foreach ($request->pestanas as $index => $pestanaId) {
-            $pestanasData[$pestanaId] = [
-                'orden' => $index + 1,
-                'es_inicio' => $pestanaId == $request->pagina_inicio ? 1 : 0
-            ];
+        if (!in_array((string) $validated['pagina_inicio'], array_map('strval', $validated['pestanas']), true)) {
+            return back()
+                ->withErrors(['pagina_inicio' => 'La página de inicio debe estar entre las pestañas seleccionadas.'])
+                ->withInput();
         }
 
-        // Sincronizar pestañas
-        $rol->pestanas()->sync($pestanasData);
+        $usuario = User::findOrFail($validated['idUsuario']);
 
-        // Bitácora
-        Bitacora::create([
-            'id_usuario' => $request->idUsuario,
-            'name_usuario' => $usuario->name,
-            'accion' => 'Actualización',
-            'tabla_afectada' => 'Rol',
-            'detalles' => "Se actualizó el Rol: {$request->nombre}",
-            'fecha_hora' => now(),
-        ]);
+        DB::transaction(function () use ($rol, $validated, $usuario) {
+            $rol->update([
+                'nombre' => $validated['nombre'],
+                'descripcion' => $validated['descripcion'],
+            ]);
+
+            $pestanasData = [];
+            foreach ($validated['pestanas'] as $index => $pestanaId) {
+                $pestanasData[$pestanaId] = [
+                    'orden' => $index + 1,
+                    'es_inicio' => (string) $pestanaId === (string) $validated['pagina_inicio'] ? 1 : 0,
+                ];
+            }
+
+            $rol->pestanas()->sync($pestanasData);
+
+            Bitacora::create([
+                'id_usuario' => $validated['idUsuario'],
+                'name_usuario' => $usuario->name,
+                'accion' => 'Actualización',
+                'tabla_afectada' => 'Rol',
+                'detalles' => "Se actualizó el Rol: {$validated['nombre']}",
+                'fecha_hora' => now(),
+            ]);
+        });
 
         return redirect()->route('roles.index')->with('success', 'Rol actualizado con éxito');
     }
