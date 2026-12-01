@@ -105,7 +105,7 @@ class RolController extends Controller
     {
         $validated = $request->validate([
             'nombre' => 'required|string|max:20|unique:rol,nombre,'.$rol->id,
-            'descripcion' => 'required|string|max:100',
+            'descripcion' => 'required|string|max:150',
             'pestanas' => 'required|array|min:1',
             'pestanas.*' => 'required|integer|distinct|exists:pestanas,id',
             'pagina_inicio' => 'required|integer|exists:pestanas,id',
